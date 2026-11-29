@@ -1,12 +1,18 @@
 package gg.getatlas.publish;
 
+import gg.getatlas.publish.addon.AddonSettings;
+import gg.getatlas.publish.addon.Libraries;
+import gg.getatlas.publish.addon.PackageTask;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
+import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.provider.ProviderFactory;
+import org.gradle.api.tasks.TaskProvider;
 
 /**
- * Adds the {@code atlas} extension, the {@code atlasPublish} task that sends its release to the panel and the
- * {@code atlasDev} task that pushes the same files into the token owner's drafts.
+ * Adds the {@code atlas} extension, the {@code atlasPublish} task that sends its release to the panel, the
+ * {@code atlasDev} task that pushes the same files into the token owner's drafts, and the {@code atlasAddon} and
+ * {@code atlasPublishAddon} tasks that build an addon package and install it on the panel.
  */
 public final class AtlasPublishPlugin implements Plugin<Project> {
 
@@ -35,6 +41,42 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
             task.getServer().set(atlas.getDev().getServer());
             task.getDraftName().set(providers.gradleProperty("atlas.draft"));
             task.getRestart().set(providers.gradleProperty("atlas.restart").map(value -> !value.equals("false")));
+        });
+
+        AtlasPublishPlugin.addon(project, atlas);
+    }
+
+    private static void addon(Project project, AtlasExtension atlas) {
+        AddonSettings addon = atlas.getAddon();
+        Configuration libraries = project.getConfigurations().create("addonLibrary", configuration -> {
+            configuration.setCanBeConsumed(false);
+            configuration.setDescription("Libraries the panel fetches from Maven Central for the addon.");
+        });
+
+        project.getPlugins().withId("java", java -> project.getConfigurations().named("compileOnly").configure(compile -> compile.extendsFrom(libraries)));
+        addon.getVersion().convention(project.provider(() -> project.getVersion().toString()));
+
+        TaskProvider<PackageTask> packaged = project.getTasks().register("atlasAddon", PackageTask.class, task -> {
+            task.setGroup("build");
+            task.setDescription("Builds the addon package.");
+            task.getAddonId().set(addon.getId());
+            task.getAddonName().set(addon.getName());
+            task.getAddonVersion().set(addon.getVersion());
+            task.getAtlas().set(addon.getAtlas());
+            task.getMain().set(addon.getMain());
+            task.getCapabilities().set(addon.getCapabilities());
+            task.getDepends().set(addon.getDepends());
+            task.getLibraries().set(libraries.getIncoming().getArtifacts().getResolvedArtifacts().map(Libraries::listed));
+            task.getJars().addAll(addon.getJars());
+            task.getPackage().set(project.getLayout().getBuildDirectory().file(addon.getId().zip(addon.getVersion(), (id, version) -> "atlas/" + id.replace('/', '-') + "-" + version + ".atlasaddon")));
+        });
+
+        project.getTasks().register("atlasPublishAddon", PublishAddonTask.class, task -> {
+            task.setGroup("publishing");
+            task.setDescription("Installs the addon package on the Atlas panel.");
+            task.getPanel().set(atlas.getPanel());
+            task.getToken().set(atlas.getToken());
+            task.getPackage().set(packaged.flatMap(PackageTask::getPackage));
         });
     }
 

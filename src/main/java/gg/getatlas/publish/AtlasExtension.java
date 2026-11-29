@@ -1,5 +1,6 @@
 package gg.getatlas.publish;
 
+import gg.getatlas.publish.addon.AddonSettings;
 import javax.inject.Inject;
 import org.gradle.api.Action;
 import org.gradle.api.DomainObjectSet;
@@ -14,12 +15,14 @@ public abstract class AtlasExtension {
     private final ObjectFactory objects;
     private final DomainObjectSet<ReleaseEntry> entries;
     private final DevSettings dev;
+    private final AddonSettings addon;
 
     @Inject
     public AtlasExtension(ObjectFactory objects) {
         this.objects = objects;
         this.entries = objects.domainObjectSet(ReleaseEntry.class);
         this.dev = objects.newInstance(DevSettings.class);
+        this.addon = objects.newInstance(AddonSettings.class);
     }
 
     /**
@@ -73,6 +76,24 @@ public abstract class AtlasExtension {
      */
     public void dev(Action<? super DevSettings> action) {
         action.execute(this.dev);
+    }
+
+    /**
+     * The addon package {@code atlasAddon} builds and {@code atlasPublishAddon} sends to the panel.
+     *
+     * @return the addon settings
+     */
+    public AddonSettings getAddon() {
+        return this.addon;
+    }
+
+    /**
+     * Configures the addon package {@code atlasAddon} builds.
+     *
+     * @param action the configuration
+     */
+    public void addon(Action<? super AddonSettings> action) {
+        action.execute(this.addon);
     }
 
     /**

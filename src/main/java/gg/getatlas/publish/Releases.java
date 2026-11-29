@@ -87,6 +87,17 @@ final class Releases {
         return lines;
     }
 
+    String publishAddon(String hash) {
+        JsonObject request = new JsonObject();
+
+        request.addProperty("sha256", hash);
+
+        JsonObject response = this.call("PublishAddon", request);
+        String published = response.get("id").getAsString() + " " + response.get("version").getAsString();
+
+        return response.has("waits") && response.get("waits").getAsBoolean() ? published + " waits for approval on the panel" : published + " is current";
+    }
+
     private JsonObject call(String method, JsonObject body) {
         HttpRequest request = HttpRequest.newBuilder(this.panel.method(method))
             .header("Authorization", "Bearer " + this.panel.token())
