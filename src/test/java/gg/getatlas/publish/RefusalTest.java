@@ -18,7 +18,7 @@ final class RefusalTest {
             ),
             Arguments.of(
                 "{\"code\":\"failed_precondition\",\"details\":[{\"debug\":{\"reason\":\"ERROR_REASON_TEMPLATE_HAS_DRAFT\",\"metadata\":{\"template\":\"lobby\",\"draft\":\"lobby-halloween\"}}}]}",
-                "template lobby has draft lobby-halloween open; publish or discard it first"
+                "draft lobby-halloween of template lobby already holds this tag with other files; publish or discard it first"
             ),
             Arguments.of(
                 "{\"code\":\"aborted\",\"details\":[{\"debug\":{\"reason\":\"ERROR_REASON_DRAFT_CLASHES\",\"metadata\":{\"template\":\"games/survival-games\",\"draft\":\"survival-games-esmay\"}}}]}",

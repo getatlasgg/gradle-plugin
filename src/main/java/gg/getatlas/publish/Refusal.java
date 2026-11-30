@@ -38,7 +38,7 @@ final class Refusal {
                 if (reason.equals("ERROR_REASON_TEMPLATE_HAS_DRAFT")) {
                     JsonObject metadata = info.getAsJsonObject("metadata");
 
-                    return "template " + metadata.get("template").getAsString() + " has draft " + metadata.get("draft").getAsString() + " open; publish or discard it first";
+                    return "draft " + metadata.get("draft").getAsString() + " of template " + metadata.get("template").getAsString() + " already holds this tag with other files; publish or discard it first";
                 }
 
                 if (reason.equals("ERROR_REASON_DRAFT_CLASHES")) {
