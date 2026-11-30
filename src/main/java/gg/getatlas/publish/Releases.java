@@ -11,10 +11,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import org.gradle.api.GradleException;
 
 final class Releases {
@@ -96,6 +98,34 @@ final class Releases {
         String published = response.get("id").getAsString() + " " + response.get("version").getAsString();
 
         return response.has("waits") && response.get("waits").getAsBoolean() ? published + " waits for approval on the panel" : published + " is current";
+    }
+
+    String reloadAddon(String id, Map<String, Path> files, String changed) {
+        JsonObject request = new JsonObject();
+        JsonObject encoded = new JsonObject();
+
+        try {
+            for (Map.Entry<String, Path> file : files.entrySet()) {
+                encoded.addProperty(file.getKey(), Base64.getEncoder().encodeToString(Files.readAllBytes(file.getValue())));
+            }
+        } catch (IOException exception) {
+            throw new GradleException("reading the addon's files", exception);
+        }
+
+        request.addProperty("id", id);
+        request.add("files", encoded);
+        request.addProperty("changed", changed);
+
+        JsonObject response = this.call("ReloadAddon", request);
+
+        if (!response.has("error")) {
+            return null;
+        }
+
+        JsonObject error = response.getAsJsonObject("error");
+        String message = error.has("message") ? error.get("message").getAsString() : "";
+
+        return error.has("file") ? error.get("file").getAsString() + ":" + (error.has("line") ? error.get("line").getAsString() + ": " : " ") + message : message;
     }
 
     private JsonObject call(String method, JsonObject body) {

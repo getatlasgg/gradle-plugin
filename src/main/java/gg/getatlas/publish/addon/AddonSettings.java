@@ -1,25 +1,31 @@
 package gg.getatlas.publish.addon;
 
 import javax.inject.Inject;
+import org.gradle.api.Action;
 import org.gradle.api.DomainObjectSet;
+import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.model.ObjectFactory;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.MapProperty;
 import org.gradle.api.provider.Property;
 
 /**
- * The addon package {@code atlasAddon} builds: what goes into its {@code addon.toml} and which jar runs on each
- * platform. Libraries come from the {@code addonLibrary} configuration.
+ * The addon package {@code atlasAddon} builds: what goes into its {@code addon.toml}, which jar runs on each
+ * platform, and the Lua that runs on the panel. Libraries come from the {@code addonLibrary} configuration.
  */
 public abstract class AddonSettings {
 
     private final ObjectFactory objects;
     private final DomainObjectSet<AddonJar> jars;
+    private final DomainObjectSet<AddonPermission> permissions;
+    private final DomainObjectSet<AddonPage> pages;
 
     @Inject
     public AddonSettings(ObjectFactory objects) {
         this.objects = objects;
         this.jars = objects.domainObjectSet(AddonJar.class);
+        this.permissions = objects.domainObjectSet(AddonPermission.class);
+        this.pages = objects.domainObjectSet(AddonPage.class);
     }
 
     /**
@@ -72,12 +78,80 @@ public abstract class AddonSettings {
     public abstract MapProperty<String, String> getDepends();
 
     /**
+     * The folder that holds {@code lua/main.lua} and the {@code messages/} files, {@code src/addon} when unset. The
+     * addon runs on the panel when {@code lua/main.lua} is there.
+     *
+     * @return the folder
+     */
+    public abstract DirectoryProperty getSource();
+
+    /**
+     * The memory the addon may use on the panel in MB, 64 when unset and at most 512.
+     *
+     * @return the memory in MB
+     */
+    public abstract Property<Integer> getMemory();
+
+    /**
+     * The sites the addon reaches with {@code atlas.http}, such as {@code discord.com}; needs {@code http.out}.
+     *
+     * @return the host names
+     */
+    public abstract ListProperty<String> getHosts();
+
+    /**
      * The jar for each platform.
      *
      * @return the jars
      */
     public DomainObjectSet<AddonJar> getJars() {
         return this.jars;
+    }
+
+    /**
+     * The permissions the addon adds.
+     *
+     * @return the permissions
+     */
+    public DomainObjectSet<AddonPermission> getPermissions() {
+        return this.permissions;
+    }
+
+    /**
+     * The pages the addon draws on the panel.
+     *
+     * @return the pages
+     */
+    public DomainObjectSet<AddonPage> getPages() {
+        return this.pages;
+    }
+
+    /**
+     * Adds a permission that the addon's pages and actions can require.
+     *
+     * @param key the key, such as {@code refund}
+     * @param configure sets its English and Dutch label
+     */
+    public void permission(String key, Action<? super AddonPermission> configure) {
+        AddonPermission permission = this.objects.newInstance(AddonPermission.class);
+
+        permission.getKey().set(key);
+        configure.execute(permission);
+        this.permissions.add(permission);
+    }
+
+    /**
+     * Adds a page that {@code lua/main.lua} draws with {@code atlas.pages.draw}.
+     *
+     * @param name the page's name, such as {@code orders}
+     * @param configure sets its titles, place, icon and permission
+     */
+    public void page(String name, Action<? super AddonPage> configure) {
+        AddonPage page = this.objects.newInstance(AddonPage.class);
+
+        page.getName().set(name);
+        configure.execute(page);
+        this.pages.add(page);
     }
 
     /**

@@ -12,7 +12,8 @@ import org.gradle.api.tasks.TaskProvider;
 /**
  * Adds the {@code atlas} extension, the {@code atlasPublish} task that sends its release to the panel, the
  * {@code atlasDev} task that pushes the same files into the token owner's drafts, and the {@code atlasAddon} and
- * {@code atlasPublishAddon} tasks that build an addon package and install it on the panel.
+ * {@code atlasPublishAddon} tasks that build an addon package and install it on the panel. With an addon's
+ * {@code lua/main.lua} in place, {@code atlasDev} also watches the addon's folder and reloads it on the panel on save.
  */
 public final class AtlasPublishPlugin implements Plugin<Project> {
 
@@ -41,6 +42,9 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
             task.getServer().set(atlas.getDev().getServer());
             task.getDraftName().set(providers.gradleProperty("atlas.draft"));
             task.getRestart().set(providers.gradleProperty("atlas.restart").map(value -> !value.equals("false")));
+            task.getAddonSource().set(atlas.getAddon().getSource());
+            task.getAddonId().set(atlas.getAddon().getId());
+            task.getProjectDirectory().set(project.getLayout().getProjectDirectory());
         });
 
         AtlasPublishPlugin.addon(project, atlas);
@@ -55,6 +59,7 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
 
         project.getPlugins().withId("java", java -> project.getConfigurations().named("compileOnly").configure(compile -> compile.extendsFrom(libraries)));
         addon.getVersion().convention(project.provider(() -> project.getVersion().toString()));
+        addon.getSource().convention(project.getLayout().getProjectDirectory().dir("src/addon"));
 
         TaskProvider<PackageTask> packaged = project.getTasks().register("atlasAddon", PackageTask.class, task -> {
             task.setGroup("build");
@@ -68,6 +73,11 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
             task.getDepends().set(addon.getDepends());
             task.getLibraries().set(libraries.getIncoming().getArtifacts().getResolvedArtifacts().map(Libraries::listed));
             task.getJars().addAll(addon.getJars());
+            task.getPermissions().addAll(addon.getPermissions());
+            task.getPages().addAll(addon.getPages());
+            task.getSource().set(addon.getSource());
+            task.getMemory().set(addon.getMemory());
+            task.getHosts().set(addon.getHosts());
             task.getPackage().set(project.getLayout().getBuildDirectory().file(addon.getId().zip(addon.getVersion(), (id, version) -> "atlas/" + id.replace('/', '-') + "-" + version + ".atlasaddon")));
         });
 

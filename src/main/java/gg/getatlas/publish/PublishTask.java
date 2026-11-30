@@ -2,12 +2,16 @@ package gg.getatlas.publish;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import gg.getatlas.publish.addon.PanelFiles;
 import java.net.http.HttpClient;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
+import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
@@ -107,6 +111,31 @@ public abstract class PublishTask extends DefaultTask {
     public abstract Property<Boolean> getRestart();
 
     /**
+     * The folder that holds the addon's {@code lua/main.lua}, which a dev push then watches and reloads on save.
+     *
+     * @return the folder
+     */
+    @Internal
+    public abstract DirectoryProperty getAddonSource();
+
+    /**
+     * The id of the addon a dev push reloads.
+     *
+     * @return the id
+     */
+    @Input
+    @Optional
+    public abstract Property<String> getAddonId();
+
+    /**
+     * The project folder, to name the watched folder from.
+     *
+     * @return the folder
+     */
+    @Internal
+    public abstract DirectoryProperty getProjectDirectory();
+
+    /**
      * The files of the release.
      *
      * @return the entries
@@ -122,8 +151,9 @@ public abstract class PublishTask extends DefaultTask {
         Panel panel = Panel.of(this.getPanel().getOrElse(""), this.getToken().getOrElse(""));
         String tag = this.getTag().getOrElse("");
         boolean dev = this.getDev().getOrElse(false);
+        boolean watches = dev && this.getAddonSource().isPresent() && Files.isRegularFile(this.getAddonSource().get().getAsFile().toPath().resolve(PanelFiles.MAIN));
 
-        if (this.getEntries().get().isEmpty() || !dev && tag.isBlank()) {
+        if (!watches && (this.getEntries().get().isEmpty() || !dev && tag.isBlank())) {
             throw new GradleException("set atlas.tag and name at least one file with atlas.publish(template, path, file)");
         }
 
@@ -148,6 +178,20 @@ public abstract class PublishTask extends DefaultTask {
 
         Releases releases = new Releases(panel, client);
 
+        if (!this.getEntries().get().isEmpty()) {
+            this.release(releases, files, entries, dev, tag);
+        }
+
+        if (watches) {
+            Path project = this.getProjectDirectory().get().getAsFile().toPath();
+            Path source = this.getAddonSource().get().getAsFile().toPath();
+
+            LuaDefinitions.write(client, panel, project);
+            new AddonWatch(releases, panel.address().getHost(), this.getAddonId().get(), source, this.getLogger()).run(project.relativize(source));
+        }
+    }
+
+    private void release(Releases releases, Map<String, MeasuredFile> files, JsonArray entries, boolean dev, String tag) {
         for (String hash : releases.missing(files.keySet())) {
             MeasuredFile file = files.get(hash);
 

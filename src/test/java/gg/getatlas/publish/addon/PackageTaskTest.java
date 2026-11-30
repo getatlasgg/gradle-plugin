@@ -67,7 +67,67 @@ final class PackageTaskTest {
     }
 
     @Test
-    void anAddonNeedsAJar() {
+    void aLuaAddonCarriesItsLuaMessagesAndPagesWithoutAGamePart() throws IOException {
+        Project project = this.project();
+        Path lua = Files.createDirectories(this.folder.resolve("src/addon/lua"));
+        Path messages = Files.createDirectories(this.folder.resolve("src/addon/messages"));
+        AddonSettings addon = project.getExtensions().getByType(AtlasExtension.class).getAddon();
+
+        Files.writeString(lua.resolve("main.lua"), "atlas.log.info(\"hi\")");
+        Files.writeString(lua.resolve("checks.lua"), "return {}");
+        Files.writeString(lua.resolve("notes.txt"), "left out");
+        Files.writeString(messages.resolve("en.toml"), "down = \"Down\"");
+        addon.getId().set("acme/uptime");
+        addon.getName().set("Uptime");
+        addon.getAtlas().set("1.2.0");
+        addon.getCapabilities().addAll("network.read", "http.out");
+        addon.getMemory().set(32);
+        addon.getHosts().add("discord.com");
+        addon.permission("silence", permission -> {
+            permission.getEnglish().set("Silence alerts");
+            permission.getDutch().set("Meldingen stilzetten");
+        });
+        addon.page("uptime", page -> {
+            page.getEnglish().set("Uptime");
+            page.getDutch().set("Uptime");
+            page.getPlace().set("sidebar");
+            page.getIcon().set("pulse");
+            page.getPermission().set("server_view");
+        });
+
+        PackageTask task = (PackageTask) project.getTasks().getByName("atlasAddon");
+
+        task.build();
+
+        try (ZipFile zip = new ZipFile(task.getPackage().get().getAsFile())) {
+            Assertions.assertEquals(List.of("addon.toml", "lua/checks.lua", "lua/main.lua", "messages/en.toml"), zip.stream().map(ZipEntry::getName).toList());
+            Assertions.assertEquals("""
+                    id = "acme/uptime"
+                    name = "Uptime"
+                    version = "1.4.0"
+                    atlas = "1.2.0"
+                    capabilities = ["network.read", "http.out"]
+
+                    [panel]
+                    memory = 32
+                    hosts = ["discord.com"]
+
+                    [[permissions]]
+                    key = "silence"
+                    label = { english = "Silence alerts", dutch = "Meldingen stilzetten" }
+
+                    [[pages]]
+                    name = "uptime"
+                    title = { english = "Uptime", dutch = "Uptime" }
+                    place = "sidebar"
+                    icon = "pulse"
+                    permission = "server_view"
+                    """, new String(zip.getInputStream(zip.getEntry("addon.toml")).readAllBytes(), StandardCharsets.UTF_8));
+        }
+    }
+
+    @Test
+    void anAddonNeedsAJarOrLua() {
         Project project = this.project();
         AddonSettings addon = project.getExtensions().getByType(AtlasExtension.class).getAddon();
 
