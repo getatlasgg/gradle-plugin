@@ -13,4 +13,12 @@ public abstract class DevSettings {
      * @return whether the push runs the draft
      */
     public abstract Property<Boolean> getServer();
+
+    /**
+     * What fills {@code {id}} in the dev server's name, such as the commit; a dev server named otherwise is replaced.
+     * {@code -Patlas.id} wins for one push.
+     *
+     * @return the dev server's id
+     */
+    public abstract Property<String> getId();
 }

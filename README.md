@@ -36,7 +36,8 @@ template gets a draft with the files, which someone publishes from the panel.
 Set `link` to the commit the release came from.
 
 `./gradlew atlasDev` sends the build into your own draft while you work on it.
-Add `dev { server = true }` to also start or restart the draft's dev server.
+Add `dev { server = true }` to also start or restart the draft's dev server,
+and `dev { id = version.toString() }` to pick what fills `{id}` in its name.
 It needs a personal token from **Profile**, **Tokens** in the panel.
 
 ## Documentation

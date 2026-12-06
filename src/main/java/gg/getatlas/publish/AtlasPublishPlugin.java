@@ -3,6 +3,7 @@ package gg.getatlas.publish;
 import gg.getatlas.publish.addon.AddonSettings;
 import gg.getatlas.publish.addon.Libraries;
 import gg.getatlas.publish.addon.PackageTask;
+import java.util.Locale;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Configuration;
@@ -16,6 +17,8 @@ import org.gradle.api.tasks.TaskProvider;
  * {@code lua/main.lua} in place, {@code atlasDev} also watches the addon's folder and reloads it on the panel on save.
  */
 public final class AtlasPublishPlugin implements Plugin<Project> {
+
+    private static final int ID_LENGTH = 63;
 
     @Override
     public void apply(Project project) {
@@ -41,6 +44,7 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
             task.getDev().set(true);
             task.getServer().set(atlas.getDev().getServer());
             task.getDraftName().set(providers.gradleProperty("atlas.draft"));
+            task.getServerId().set(providers.gradleProperty("atlas.id").orElse(atlas.getDev().getId()).map(AtlasPublishPlugin::serverId));
             task.getRestart().set(providers.gradleProperty("atlas.restart").map(value -> !value.equals("false")));
             task.getAddonSource().set(atlas.getAddon().getSource());
             task.getAddonId().set(atlas.getAddon().getId());
@@ -95,5 +99,11 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
         task.getPanel().set(atlas.getPanel());
         task.getToken().set(atlas.getToken());
         task.getEntries().addAll(atlas.getEntries());
+    }
+
+    private static String serverId(String value) {
+        String id = value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+
+        return id.substring(0, Math.min(id.length(), AtlasPublishPlugin.ID_LENGTH)).replaceAll("-+$", "");
     }
 }

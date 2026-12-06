@@ -102,6 +102,15 @@ public abstract class PublishTask extends DefaultTask {
     public abstract Property<String> getDraftName();
 
     /**
+     * What fills {@code {id}} in the name of the dev server a push starts.
+     *
+     * @return the dev server's id
+     */
+    @Input
+    @Optional
+    public abstract Property<String> getServerId();
+
+    /**
      * Whether a dev push restarts its dev servers even where a reload would swap the classes in.
      *
      * @return whether the push restarts
@@ -233,6 +242,10 @@ public abstract class PublishTask extends DefaultTask {
 
         if (this.getDraftName().isPresent() && !this.getDraftName().get().isBlank()) {
             push.addProperty("draft", this.getDraftName().get().strip());
+        }
+
+        if (this.getServerId().isPresent() && !this.getServerId().get().isBlank()) {
+            push.addProperty("id", this.getServerId().get().strip());
         }
 
         return push;
