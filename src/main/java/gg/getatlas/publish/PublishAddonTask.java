@@ -2,7 +2,6 @@ package gg.getatlas.publish;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
-import java.util.List;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.Property;
@@ -58,13 +57,6 @@ public abstract class PublishAddonTask extends DefaultTask {
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
-        Releases releases = new Releases(panel, client);
-
-        if (!releases.missing(List.of(file.hash())).isEmpty()) {
-            this.getLogger().lifecycle("Uploading {}", file.path());
-            releases.upload(file);
-        }
-
-        this.getLogger().lifecycle(releases.publishAddon(file.hash()));
+        this.getLogger().lifecycle(new Releases(panel, client).installAddon(file, this.getLogger()));
     }
 }

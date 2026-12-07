@@ -12,12 +12,16 @@ import java.util.Map;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
+import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
+import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Nested;
 import org.gradle.api.tasks.Optional;
+import org.gradle.api.tasks.PathSensitive;
+import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.TaskAction;
 import org.gradle.api.tasks.UntrackedTask;
 
@@ -137,6 +141,16 @@ public abstract class PublishTask extends DefaultTask {
     public abstract Property<String> getAddonId();
 
     /**
+     * The addon package a dev push installs before it watches, so Java parts and settings reach the panel too.
+     *
+     * @return the package file
+     */
+    @InputFile
+    @Optional
+    @PathSensitive(PathSensitivity.NONE)
+    public abstract RegularFileProperty getAddonPackage();
+
+    /**
      * The project folder, to name the watched folder from.
      *
      * @return the folder
@@ -161,8 +175,9 @@ public abstract class PublishTask extends DefaultTask {
         String tag = this.getTag().getOrElse("");
         boolean dev = this.getDev().getOrElse(false);
         boolean watches = dev && this.getAddonSource().isPresent() && Files.isRegularFile(this.getAddonSource().get().getAsFile().toPath().resolve(PanelFiles.MAIN));
+        boolean installs = dev && this.getAddonPackage().isPresent();
 
-        if (!watches && (this.getEntries().get().isEmpty() || !dev && tag.isBlank())) {
+        if (!watches && !installs && (this.getEntries().get().isEmpty() || !dev && tag.isBlank())) {
             throw new GradleException("set atlas.tag and name at least one file with atlas.publish(template, path, file)");
         }
 
@@ -189,6 +204,10 @@ public abstract class PublishTask extends DefaultTask {
 
         if (!this.getEntries().get().isEmpty()) {
             this.release(releases, files, entries, dev, tag);
+        }
+
+        if (installs) {
+            this.getLogger().lifecycle(releases.installAddon(MeasuredFile.of(this.getAddonPackage().get().getAsFile().toPath()), this.getLogger()));
         }
 
         if (watches) {

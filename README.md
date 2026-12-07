@@ -27,7 +27,9 @@ Each `publish` line names a template on the panel, the path the file gets in
 that template, and the task that builds it. Add one line per file.
 
 The plugin reads the panel's address from `ATLAS_PANEL` and the token from
-`ATLAS_TOKEN`. You can also set `panel` and `token` in the `atlas` block.
+`ATLAS_TOKEN`, and without those from the `atlasPanel` and `atlasToken` Gradle
+properties that `atlas addon init` saves in `~/.gradle/gradle.properties`.
+You can also set `panel` and `token` in the `atlas` block.
 
 ## Tasks
 
@@ -38,7 +40,9 @@ Set `link` to the commit the release came from.
 `./gradlew atlasDev` sends the build into your own draft while you work on it.
 Add `dev { server = true }` to also start or restart the draft's dev server,
 and `dev { id = version.toString() }` to pick what fills `{id}` in its name.
-It needs a personal token from **Profile**, **Tokens** in the panel.
+It needs a personal token from **Profile**, **Tokens** in the panel. In an
+addon project it also installs a dev build of the addon, with a version such
+as `1.0.1-dev.20261207101500`, and reloads its Lua part on every save.
 
 ## Documentation
 

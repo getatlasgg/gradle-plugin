@@ -5,10 +5,15 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.gradle.api.DefaultTask;
@@ -36,6 +41,8 @@ import org.gradle.work.DisableCachingByDefault;
 public abstract class PackageTask extends DefaultTask {
 
     private static final long FIXED_TIME = 315_532_800_000L;
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmss").withZone(ZoneOffset.UTC);
+    private static final Pattern RELEASE = Pattern.compile("(\\d+\\.\\d+\\.)(\\d+)");
 
     /**
      * The addon's id.
@@ -60,6 +67,17 @@ public abstract class PackageTask extends DefaultTask {
      */
     @Input
     public abstract Property<String> getAddonVersion();
+
+    /**
+     * Whether this is a dev build, whose version gains a {@code dev} part with the time it was built, so every push
+     * is newer than the last and than the release it was built from: {@code 1.4.0} becomes
+     * {@code 1.4.1-dev.20261207101500} and {@code 1.4.0-beta.1} becomes {@code 1.4.0-beta.1.dev.20261207101500}.
+     *
+     * @return whether the package is a dev build
+     */
+    @Input
+    @Optional
+    public abstract Property<Boolean> getDevelopment();
 
     /**
      * The oldest Atlas panel the addon runs on.
@@ -103,7 +121,7 @@ public abstract class PackageTask extends DefaultTask {
     public abstract ListProperty<String> getLibraries();
 
     /**
-     * The folder that holds {@code lua/} and {@code messages/}.
+     * The folder that holds {@code lua/}, {@code messages/}, {@code settings/} and {@code settings.toml}.
      *
      * @return the folder
      */
@@ -175,12 +193,16 @@ public abstract class PackageTask extends DefaultTask {
             }
         }
 
-        Map<String, Path> panelFiles = PanelFiles.in(this.getSource().get().getAsFile().toPath());
+        Path source = this.getSource().get().getAsFile().toPath();
+        Map<String, Path> panelFiles = PanelFiles.in(source);
         boolean panel = panelFiles.containsKey(PanelFiles.MAIN);
+        String settings = PanelFiles.settingsTables(source);
 
-        if (jars.isEmpty() && !panel) {
-            throw new GradleException("atlas.addon names no jar and has no lua/main.lua; add one with jar(tasks.jar, \"paper\") or write src/addon/lua/main.lua");
+        if (jars.isEmpty() && !panel && settings.isBlank()) {
+            throw new GradleException("atlas.addon names no jar, has no lua/main.lua and no settings.toml; add one with jar(tasks.jar, \"paper\") or write src/addon/lua/main.lua");
         }
+
+        panelFiles.putAll(PanelFiles.settings(source));
 
         if (!jars.isEmpty() && !this.getMain().isPresent()) {
             throw new GradleException("atlas.addon runs jars, so it names its main class");
@@ -194,15 +216,18 @@ public abstract class PackageTask extends DefaultTask {
                 .map(permission -> new Manifest.Permission(permission.getKey().get(), permission.getEnglish().get(), permission.getDutch().get())).toList();
         List<Manifest.Page> pages = this.getPages().get().stream()
                 .map(page -> new Manifest.Page(page.getName().get(), page.getEnglish().get(), page.getDutch().get(), page.getPlace().get(), page.getIcon().get(), page.getPermission().get())).toList();
-        Manifest manifest = new Manifest(this.getAddonId().get(), this.getAddonName().get(), this.getAddonVersion().get(), this.getAtlas().get(), this.getCapabilities().get(), game, runs,
+        String version = this.getDevelopment().getOrElse(false) ? PackageTask.development(this.getAddonVersion().get()) : this.getAddonVersion().get();
+
+        Manifest manifest = new Manifest(this.getAddonId().get(), this.getAddonName().get(), version, this.getAtlas().get(), this.getCapabilities().get(), game, runs,
                 this.getDepends().get(), permissions, pages);
 
-        this.write(this.getPackage().get().getAsFile().toPath(), manifest, jars, panelFiles);
+        this.write(this.getPackage().get().getAsFile().toPath(), manifest.toml() + (settings.isBlank() ? "" : "\n" + settings), jars, panelFiles);
+        this.getLogger().lifecycle("{} {}  {}", manifest.id(), manifest.version(), this.getPackage().get().getAsFile());
     }
 
-    private void write(Path target, Manifest manifest, Map<String, Path> jars, Map<String, Path> panelFiles) {
+    private void write(Path target, String manifest, Map<String, Path> jars, Map<String, Path> panelFiles) {
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(Files.createDirectories(target.getParent()).resolve(target.getFileName())))) {
-            PackageTask.entry(zip, "addon.toml", out -> out.write(manifest.toml().getBytes(StandardCharsets.UTF_8)));
+            PackageTask.entry(zip, "addon.toml", out -> out.write(manifest.getBytes(StandardCharsets.UTF_8)));
 
             for (Map.Entry<String, Path> jar : jars.entrySet()) {
                 PackageTask.entry(zip, "game/" + jar.getKey() + ".jar", out -> Files.copy(jar.getValue(), out));
@@ -214,8 +239,17 @@ public abstract class PackageTask extends DefaultTask {
         } catch (IOException exception) {
             throw new GradleException("writing " + target, exception);
         }
+    }
 
-        this.getLogger().lifecycle("{} {}  {}", manifest.id(), manifest.version(), target);
+    private static String development(String version) {
+        String stamp = "dev." + PackageTask.STAMP.format(Instant.now());
+        Matcher release = PackageTask.RELEASE.matcher(version);
+
+        if (release.matches()) {
+            return release.group(1) + (Long.parseLong(release.group(2)) + 1) + "-" + stamp;
+        }
+
+        return version + "." + stamp;
     }
 
     private static void entry(ZipOutputStream zip, String name, Content content) throws IOException {

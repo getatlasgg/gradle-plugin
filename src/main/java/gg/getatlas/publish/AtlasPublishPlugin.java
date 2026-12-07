@@ -25,8 +25,8 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
         ProviderFactory providers = project.getProviders();
         AtlasExtension atlas = project.getExtensions().create("atlas", AtlasExtension.class);
 
-        atlas.getPanel().convention(providers.environmentVariable("ATLAS_PANEL"));
-        atlas.getToken().convention(providers.environmentVariable("ATLAS_TOKEN"));
+        atlas.getPanel().convention(providers.environmentVariable("ATLAS_PANEL").orElse(providers.gradleProperty("atlasPanel")));
+        atlas.getToken().convention(providers.environmentVariable("ATLAS_TOKEN").orElse(providers.gradleProperty("atlasToken")));
         atlas.getDraft().convention(false);
         atlas.getDev().getServer().convention(false);
 
@@ -66,24 +66,20 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
         addon.getSource().convention(project.getLayout().getProjectDirectory().dir("src/addon"));
 
         TaskProvider<PackageTask> packaged = project.getTasks().register("atlasAddon", PackageTask.class, task -> {
+            AtlasPublishPlugin.pack(task, addon, libraries);
             task.setGroup("build");
             task.setDescription("Builds the addon package.");
-            task.getAddonId().set(addon.getId());
-            task.getAddonName().set(addon.getName());
-            task.getAddonVersion().set(addon.getVersion());
-            task.getAtlas().set(addon.getAtlas());
-            task.getMain().set(addon.getMain());
-            task.getCapabilities().set(addon.getCapabilities());
-            task.getDepends().set(addon.getDepends());
-            task.getLibraries().set(libraries.getIncoming().getArtifacts().getResolvedArtifacts().map(Libraries::listed));
-            task.getJars().addAll(addon.getJars());
-            task.getPermissions().addAll(addon.getPermissions());
-            task.getPages().addAll(addon.getPages());
-            task.getSource().set(addon.getSource());
-            task.getMemory().set(addon.getMemory());
-            task.getHosts().set(addon.getHosts());
             task.getPackage().set(project.getLayout().getBuildDirectory().file(addon.getId().zip(addon.getVersion(), (id, version) -> "atlas/" + id.replace('/', '-') + "-" + version + ".atlasaddon")));
         });
+        TaskProvider<PackageTask> development = project.getTasks().register("atlasDevAddon", PackageTask.class, task -> {
+            AtlasPublishPlugin.pack(task, addon, libraries);
+            task.setDescription("Builds the addon package that atlasDev installs.");
+            task.getDevelopment().set(true);
+            task.getOutputs().upToDateWhen(unused -> false);
+            task.getPackage().set(project.getLayout().getBuildDirectory().file(addon.getId().map(id -> "atlas/" + id.replace('/', '-') + "-dev.atlasaddon")));
+        });
+
+        project.getTasks().named("atlasDev", PublishTask.class).configure(task -> task.getAddonPackage().set(addon.getId().flatMap(id -> development.flatMap(PackageTask::getPackage))));
 
         project.getTasks().register("atlasPublishAddon", PublishAddonTask.class, task -> {
             task.setGroup("publishing");
@@ -92,6 +88,23 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
             task.getToken().set(atlas.getToken());
             task.getPackage().set(packaged.flatMap(PackageTask::getPackage));
         });
+    }
+
+    private static void pack(PackageTask task, AddonSettings addon, Configuration libraries) {
+        task.getAddonId().set(addon.getId());
+        task.getAddonName().set(addon.getName());
+        task.getAddonVersion().set(addon.getVersion());
+        task.getAtlas().set(addon.getAtlas());
+        task.getMain().set(addon.getMain());
+        task.getCapabilities().set(addon.getCapabilities());
+        task.getDepends().set(addon.getDepends());
+        task.getLibraries().set(libraries.getIncoming().getArtifacts().getResolvedArtifacts().map(Libraries::listed));
+        task.getJars().addAll(addon.getJars());
+        task.getPermissions().addAll(addon.getPermissions());
+        task.getPages().addAll(addon.getPages());
+        task.getSource().set(addon.getSource());
+        task.getMemory().set(addon.getMemory());
+        task.getHosts().set(addon.getHosts());
     }
 
     private static void connect(PublishTask task, AtlasExtension atlas) {

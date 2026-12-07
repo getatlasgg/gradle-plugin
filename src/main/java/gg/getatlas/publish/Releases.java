@@ -18,6 +18,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import org.gradle.api.GradleException;
+import org.gradle.api.logging.Logger;
 
 final class Releases {
 
@@ -89,15 +90,13 @@ final class Releases {
         return lines;
     }
 
-    String publishAddon(String hash) {
-        JsonObject request = new JsonObject();
+    String installAddon(MeasuredFile file, Logger logger) {
+        if (!this.missing(List.of(file.hash())).isEmpty()) {
+            logger.lifecycle("Uploading {}", file.path());
+            this.upload(file);
+        }
 
-        request.addProperty("sha256", hash);
-
-        JsonObject response = this.call("PublishAddon", request);
-        String published = response.get("id").getAsString() + " " + response.get("version").getAsString();
-
-        return response.has("waits") && response.get("waits").getAsBoolean() ? published + " waits for approval on the panel" : published + " is current";
+        return this.publishAddon(file.hash());
     }
 
     String reloadAddon(String id, Map<String, Path> files, String changed) {
@@ -126,6 +125,17 @@ final class Releases {
         String message = error.has("message") ? error.get("message").getAsString() : "";
 
         return error.has("file") ? error.get("file").getAsString() + ":" + (error.has("line") ? error.get("line").getAsString() + ": " : " ") + message : message;
+    }
+
+    private String publishAddon(String hash) {
+        JsonObject request = new JsonObject();
+
+        request.addProperty("sha256", hash);
+
+        JsonObject response = this.call("PublishAddon", request);
+        String published = response.get("id").getAsString() + " " + response.get("version").getAsString();
+
+        return response.has("waits") && response.get("waits").getAsBoolean() ? published + " waits for approval on the panel" : published + " is current";
     }
 
     private JsonObject call(String method, JsonObject body) {

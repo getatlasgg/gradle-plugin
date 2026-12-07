@@ -9,7 +9,7 @@ import java.util.stream.Stream;
 import org.gradle.api.GradleException;
 
 /**
- * The files of an addon's source folder that run on the panel, by their path in the package.
+ * The files of an addon's source folder that the package carries besides its jars, by their path in the package.
  */
 public final class PanelFiles {
 
@@ -20,6 +20,8 @@ public final class PanelFiles {
 
     private static final String LUA = "lua";
     private static final String MESSAGES = "messages";
+    private static final String SETTINGS = "settings";
+    private static final String SETTINGS_TABLES = "settings.toml";
 
     private PanelFiles() {
     }
@@ -37,6 +39,40 @@ public final class PanelFiles {
         PanelFiles.collect(files, source, PanelFiles.MESSAGES, ".toml");
 
         return files;
+    }
+
+    /**
+     * Lists the marked config files under {@code settings/} that settings for another plugin fill in.
+     *
+     * @param source the source folder, which may not exist
+     * @return each file by its path in the package, sorted
+     */
+    public static Map<String, Path> settings(Path source) {
+        Map<String, Path> files = new TreeMap<>();
+
+        PanelFiles.collect(files, source, PanelFiles.SETTINGS, "");
+
+        return files;
+    }
+
+    /**
+     * Reads the {@code [[settings]]} tables that {@code settings.toml} adds to {@code addon.toml}.
+     *
+     * @param source the source folder, which may not exist
+     * @return the tables, or nothing when the folder has no {@code settings.toml}
+     */
+    public static String settingsTables(Path source) {
+        Path tables = source.resolve(PanelFiles.SETTINGS_TABLES);
+
+        if (!Files.isRegularFile(tables)) {
+            return "";
+        }
+
+        try {
+            return Files.readString(tables);
+        } catch (IOException exception) {
+            throw new GradleException("reading " + tables, exception);
+        }
     }
 
     /**

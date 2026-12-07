@@ -2,6 +2,7 @@ package gg.getatlas.publish.addon;
 
 import gg.getatlas.publish.AtlasExtension;
 import gg.getatlas.publish.AtlasPublishPlugin;
+import gg.getatlas.publish.PublishTask;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -137,6 +138,40 @@ final class PackageTaskTest {
         addon.getMain().set("com.acme.shop.ShopAddon");
 
         Assertions.assertThrows(GradleException.class, () -> ((PackageTask) project.getTasks().getByName("atlasAddon")).build());
+    }
+
+    @Test
+    void aDevBuildOfSettingsCarriesTheMarkedFileAndANewerVersion() throws IOException {
+        Project project = this.project();
+        Path marked = Files.createDirectories(this.folder.resolve("src/addon/settings/Scoreboard"));
+        AddonSettings addon = project.getExtensions().getByType(AtlasExtension.class).getAddon();
+
+        Files.writeString(marked.resolve("config.yml"), "title: \"{atlas:setting.title}\"");
+        Files.writeString(this.folder.resolve("src/addon/settings.toml"), "[[settings]]\nplugin = \"Scoreboard\"\n");
+        addon.getId().set("acme/board");
+        addon.getName().set("Board");
+        addon.getAtlas().set("1.2.0");
+
+        PackageTask task = (PackageTask) project.getTasks().getByName("atlasDevAddon");
+
+        task.build();
+
+        Assertions.assertEquals("acme-board-dev.atlasaddon", task.getPackage().get().getAsFile().getName());
+        Assertions.assertTrue(((PublishTask) project.getTasks().getByName("atlasDev")).getAddonPackage().isPresent());
+
+        try (ZipFile zip = new ZipFile(task.getPackage().get().getAsFile())) {
+            String manifest = new String(zip.getInputStream(zip.getEntry("addon.toml")).readAllBytes(), StandardCharsets.UTF_8);
+
+            Assertions.assertEquals(List.of("addon.toml", "settings/Scoreboard/config.yml"), zip.stream().map(ZipEntry::getName).toList());
+            Assertions.assertTrue(manifest.matches("(?s)id = \"acme/board\"\nname = \"Board\"\nversion = \"1\\.4\\.1-dev\\.\\d{14}\".*\n\n\\[\\[settings]]\nplugin = \"Scoreboard\"\n"), manifest);
+        }
+    }
+
+    @Test
+    void atlasDevInstallsNoPackageOutsideAnAddon() {
+        Project project = this.project();
+
+        Assertions.assertFalse(((PublishTask) project.getTasks().getByName("atlasDev")).getAddonPackage().isPresent());
     }
 
     private Project project() {
