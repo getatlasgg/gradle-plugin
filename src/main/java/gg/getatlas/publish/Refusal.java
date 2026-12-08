@@ -17,6 +17,8 @@ final class Refusal {
         Map.entry("ERROR_REASON_NOT_FOUND", "the panel has no template with one of these names"),
         Map.entry("ERROR_REASON_NO_NODE_ONLINE", "a draft needs a connected node to hold it"),
         Map.entry("ERROR_REASON_TEMPLATE_CHANGED", "a template changed while the release published; run it again"),
+        Map.entry("ERROR_REASON_ADDON_STOPPED", "the addon is not running on the panel; start it there, then save again"),
+        Map.entry("ERROR_REASON_ADDON_RELOAD_SIGNED", "the panel runs a signed version of this addon, which does not reload"),
         Map.entry("ERROR_REASON_INVALID_INPUT", "the panel refused the release")
     );
 
@@ -55,6 +57,6 @@ final class Refusal {
 
         String message = error.has("message") ? error.get("message").getAsString() : "HTTP " + status;
 
-        return "the panel refused the release: " + message;
+        return Refusal.EXPLANATIONS.getOrDefault(message, "the panel refused the release: " + message);
     }
 }

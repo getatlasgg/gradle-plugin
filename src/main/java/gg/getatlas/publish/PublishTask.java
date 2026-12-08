@@ -215,7 +215,7 @@ public abstract class PublishTask extends DefaultTask {
             Path source = this.getAddonSource().get().getAsFile().toPath();
 
             LuaDefinitions.write(client, panel, project);
-            new AddonWatch(releases, panel.address().getHost(), this.getAddonId().get(), source, this.getLogger()).run(project.relativize(source));
+            new AddonWatch(releases, panel.address().getHost(), this.getAddonId().get(), source, this.getLogger()).run(project.relativize(source), installs);
         }
     }
 

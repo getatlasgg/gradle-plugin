@@ -32,6 +32,14 @@ final class RefusalTest {
                 "{\"code\":\"internal\",\"message\":\"database unavailable\",\"details\":[{\"type\":\"google.rpc.ErrorInfo\",\"value\":\"CgE=\"}]}",
                 "the panel refused the release: database unavailable"
             ),
+            Arguments.of(
+                "{\"code\":\"failed_precondition\",\"details\":[{\"debug\":{\"reason\":\"ERROR_REASON_ADDON_STOPPED\"}}]}",
+                "the addon is not running on the panel; start it there, then save again"
+            ),
+            Arguments.of(
+                "{\"code\":\"failed_precondition\",\"message\":\"ERROR_REASON_ADDON_STOPPED\"}",
+                "the addon is not running on the panel; start it there, then save again"
+            ),
             Arguments.of("{}", "the panel refused the release: HTTP 502")
         );
     }

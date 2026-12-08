@@ -33,11 +33,14 @@ final class AddonWatch {
         this.logger = logger;
     }
 
-    void run(Path shown) {
+    void run(Path shown, boolean installed) {
         try (WatchService watcher = FileSystems.getDefault().newWatchService()) {
             this.register(watcher);
             this.logger.lifecycle("Watching {} for changes", shown);
-            this.send(PanelFiles.MAIN);
+
+            if (!installed) {
+                this.send(PanelFiles.MAIN);
+            }
 
             while (!Thread.currentThread().isInterrupted()) {
                 WatchKey key = watcher.take();
