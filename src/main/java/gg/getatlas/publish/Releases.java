@@ -166,7 +166,7 @@ final class Releases {
         return parsed;
     }
 
-    private static JsonObject parse(String body) {
+    static JsonObject parse(String body) {
         try {
             JsonElement parsed = JsonParser.parseString(body);
 
