@@ -29,7 +29,7 @@ record Panel(URI address, String token) {
     }
 
     // Plain http reaches only this machine, so the token never crosses a network in the clear.
-    private static boolean reachable(URI address) {
+    static boolean reachable(URI address) {
         String host = address.getHost();
 
         return host != null && ("https".equals(address.getScheme()) || "http".equals(address.getScheme()) && Panel.LOOPBACK.matcher(host).matches());

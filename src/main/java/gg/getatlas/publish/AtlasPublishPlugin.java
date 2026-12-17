@@ -55,6 +55,7 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
     }
 
     private static void addon(Project project, AtlasExtension atlas) {
+        ProviderFactory providers = project.getProviders();
         AddonSettings addon = atlas.getAddon();
         Configuration libraries = project.getConfigurations().create("addonLibrary", configuration -> {
             configuration.setCanBeConsumed(false);
@@ -83,9 +84,12 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
 
         project.getTasks().register("atlasPublishAddon", PublishAddonTask.class, task -> {
             task.setGroup("publishing");
-            task.setDescription("Installs the addon package on the Atlas panel.");
+            task.setDescription("Installs the addon package on the Atlas panel, or with -Pmarketplace sends it to getatlas.gg for review.");
             task.getPanel().set(atlas.getPanel());
             task.getToken().set(atlas.getToken());
+            task.getMarketplace().set(providers.gradleProperty("marketplace").map(value -> !value.equals("false")).orElse(false));
+            task.getMarketplaceAddress().set(providers.environmentVariable("ATLAS_MARKETPLACE").orElse(providers.gradleProperty("atlasMarketplace")).orElse(Marketplace.ADDRESS));
+            task.getMarketplaceToken().set(providers.environmentVariable("ATLAS_MARKETPLACE_TOKEN").orElse(providers.gradleProperty("atlasMarketplaceToken")));
             task.getPackage().set(packaged.flatMap(PackageTask::getPackage));
         });
     }
