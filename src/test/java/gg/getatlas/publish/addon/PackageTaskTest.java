@@ -68,7 +68,7 @@ final class PackageTaskTest {
     }
 
     @Test
-    void aLuaAddonCarriesItsLuaMessagesAndPagesWithoutAGamePart() throws IOException {
+    void aLuaAddonCarriesItsLuaMessagesWebFilesPagesAndSlotsWithoutAGamePart() throws IOException {
         Project project = this.project();
         Path lua = Files.createDirectories(this.folder.resolve("src/addon/lua"));
         Path messages = Files.createDirectories(this.folder.resolve("src/addon/messages"));
@@ -78,6 +78,7 @@ final class PackageTaskTest {
         Files.writeString(lua.resolve("checks.lua"), "return {}");
         Files.writeString(lua.resolve("notes.txt"), "left out");
         Files.writeString(messages.resolve("en.toml"), "down = \"Down\"");
+        Files.writeString(Files.createDirectories(this.folder.resolve("src/addon/web")).resolve("map.html"), "<p>map</p>");
         addon.getId().set("acme/uptime");
         addon.getName().set("Uptime");
         addon.getAtlas().set("1.2.0");
@@ -95,6 +96,22 @@ final class PackageTaskTest {
             page.getPlace().set("sidebar");
             page.getIcon().set("pulse");
             page.getPermission().set("server_view");
+            page.ui("server.tabs", ui -> {
+                ui.getEnglish().set("Uptime");
+                ui.getDutch().set("Uptime");
+            });
+            page.ui("server.header", ui -> {
+                ui.getEnglish().set("Check now");
+                ui.getDutch().set("Nu controleren");
+                ui.getIcon().set("refresh");
+                ui.getAction().set("check");
+            });
+        });
+        addon.page("map", page -> {
+            page.getEnglish().set("Map");
+            page.getDutch().set("Kaart");
+            page.getPermission().set("server_view");
+            page.ui("server.overview");
         });
 
         PackageTask task = (PackageTask) project.getTasks().getByName("atlasAddon");
@@ -102,7 +119,7 @@ final class PackageTaskTest {
         task.build();
 
         try (ZipFile zip = new ZipFile(task.getPackage().get().getAsFile())) {
-            Assertions.assertEquals(List.of("addon.toml", "lua/checks.lua", "lua/main.lua", "messages/en.toml"), zip.stream().map(ZipEntry::getName).toList());
+            Assertions.assertEquals(List.of("addon.toml", "lua/checks.lua", "lua/main.lua", "messages/en.toml", "web/map.html"), zip.stream().map(ZipEntry::getName).toList());
             Assertions.assertEquals("""
                     id = "acme/uptime"
                     name = "Uptime"
@@ -125,6 +142,27 @@ final class PackageTaskTest {
                     place = "sidebar"
                     icon = "pulse"
                     permission = "server_view"
+
+                    [[pages]]
+                    name = "map"
+                    title = { english = "Map", dutch = "Kaart" }
+                    permission = "server_view"
+
+                    [[ui]]
+                    slot = "server.tabs"
+                    page = "uptime"
+                    label = { english = "Uptime", dutch = "Uptime" }
+
+                    [[ui]]
+                    slot = "server.header"
+                    page = "uptime"
+                    label = { english = "Check now", dutch = "Nu controleren" }
+                    icon = "refresh"
+                    action = "check"
+
+                    [[ui]]
+                    slot = "server.overview"
+                    page = "map"
                     """, new String(zip.getInputStream(zip.getEntry("addon.toml")).readAllBytes(), StandardCharsets.UTF_8));
         }
     }

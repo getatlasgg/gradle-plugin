@@ -223,7 +223,9 @@ public abstract class PackageTask extends DefaultTask {
         List<Manifest.Permission> permissions = this.getPermissions().get().stream()
                 .map(permission -> new Manifest.Permission(permission.getKey().get(), permission.getEnglish().get(), permission.getDutch().get())).toList();
         List<Manifest.Page> pages = this.getPages().get().stream()
-                .map(page -> new Manifest.Page(page.getName().get(), page.getEnglish().get(), page.getDutch().get(), page.getPlace().get(), page.getIcon().get(), page.getPermission().get())).toList();
+                .map(page -> new Manifest.Page(page.getName().get(), page.getEnglish().get(), page.getDutch().get(), page.getPlace().getOrElse(""), page.getIcon().getOrElse(""), page.getPermission().get(),
+                        page.getUi().get().stream().map(ui -> new Manifest.Ui(ui.getSlot().get(), ui.getEnglish().getOrElse(""), ui.getDutch().getOrElse(""), ui.getIcon().getOrElse(""), ui.getAction().getOrElse(""))).toList()))
+                .toList();
         String version = this.getDevelopment().getOrElse(false) ? PackageTask.development(this.getAddonVersion().get()) : this.getAddonVersion().get();
 
         Manifest manifest = new Manifest(this.getAddonId().get(), this.getAddonName().get(), version, this.getAtlas().get(), this.getCapabilities().get(), game, runs,

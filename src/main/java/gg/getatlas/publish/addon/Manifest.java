@@ -41,12 +41,33 @@ record Manifest(String id, String name, String version, String atlas, List<Strin
             toml.append("\n[[pages]]\n");
             toml.append("name = ").append(Manifest.quoted(page.name())).append('\n');
             toml.append("title = ").append(Manifest.label(page.english(), page.dutch())).append('\n');
-            toml.append("place = ").append(Manifest.quoted(page.place())).append('\n');
-            toml.append("icon = ").append(Manifest.quoted(page.icon())).append('\n');
+            Manifest.optional(toml, "place", page.place());
+            Manifest.optional(toml, "icon", page.icon());
             toml.append("permission = ").append(Manifest.quoted(page.permission())).append('\n');
         }
 
+        for (Page page : this.pages) {
+            for (Ui ui : page.uses()) {
+                toml.append("\n[[ui]]\n");
+                toml.append("slot = ").append(Manifest.quoted(ui.slot())).append('\n');
+                toml.append("page = ").append(Manifest.quoted(page.name())).append('\n');
+
+                if (!ui.english().isEmpty() || !ui.dutch().isEmpty()) {
+                    toml.append("label = ").append(Manifest.label(ui.english(), ui.dutch())).append('\n');
+                }
+
+                Manifest.optional(toml, "icon", ui.icon());
+                Manifest.optional(toml, "action", ui.action());
+            }
+        }
+
         return toml.toString();
+    }
+
+    static void optional(StringBuilder toml, String key, String value) {
+        if (!value.isEmpty()) {
+            toml.append(key).append(" = ").append(Manifest.quoted(value)).append('\n');
+        }
     }
 
     static String label(String english, String dutch) {
@@ -104,7 +125,14 @@ record Manifest(String id, String name, String version, String atlas, List<Strin
     record Permission(String key, String english, String dutch) {
     }
 
-    record Page(String name, String english, String dutch, String place, String icon, String permission) {
+    record Page(String name, String english, String dutch, String place, String icon, String permission, List<Ui> uses) {
+
+        Page {
+            uses = List.copyOf(uses);
+        }
+    }
+
+    record Ui(String slot, String english, String dutch, String icon, String action) {
     }
 
     record Panel(Optional<Integer> memory, List<String> hosts, List<String> permissions) {

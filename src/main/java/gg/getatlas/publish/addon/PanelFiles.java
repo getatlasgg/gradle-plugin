@@ -20,6 +20,7 @@ public final class PanelFiles {
 
     private static final String LUA = "lua";
     private static final String MESSAGES = "messages";
+    private static final String WEB = "web";
     private static final String SETTINGS = "settings";
     private static final String SETTINGS_TABLES = "settings.toml";
 
@@ -27,7 +28,8 @@ public final class PanelFiles {
     }
 
     /**
-     * Lists the {@code .lua} files under {@code lua/} and the {@code .toml} files in {@code messages/}.
+     * Lists the {@code .lua} files under {@code lua/}, the {@code .toml} files in {@code messages/} and every file
+     * under {@code web/}, which an addon's frames load.
      *
      * @param source the source folder, which may not exist
      * @return each file by its path in the package, sorted
@@ -37,6 +39,7 @@ public final class PanelFiles {
 
         PanelFiles.collect(files, source, PanelFiles.LUA, ".lua");
         PanelFiles.collect(files, source, PanelFiles.MESSAGES, ".toml");
+        PanelFiles.collect(files, source, PanelFiles.WEB, "");
 
         return files;
     }
@@ -79,10 +82,11 @@ public final class PanelFiles {
      * Whether a path in the source folder is one the package carries.
      *
      * @param relative the path from the source folder, with forward slashes
-     * @return whether it is a {@code .lua} file under {@code lua/} or a {@code .toml} file in {@code messages/}
+     * @return whether it is a {@code .lua} file under {@code lua/}, a {@code .toml} file in {@code messages/} or a file
+     *     under {@code web/}
      */
     public static boolean holds(String relative) {
-        return relative.startsWith(PanelFiles.LUA + "/") && relative.endsWith(".lua") || relative.startsWith(PanelFiles.MESSAGES + "/") && relative.endsWith(".toml");
+        return relative.startsWith(PanelFiles.LUA + "/") && relative.endsWith(".lua") || relative.startsWith(PanelFiles.MESSAGES + "/") && relative.endsWith(".toml") || relative.startsWith(PanelFiles.WEB + "/");
     }
 
     private static void collect(Map<String, Path> files, Path source, String folder, String extension) {
