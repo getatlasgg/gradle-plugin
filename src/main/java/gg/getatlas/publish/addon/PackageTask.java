@@ -147,6 +147,14 @@ public abstract class PackageTask extends DefaultTask {
     public abstract ListProperty<String> getHosts();
 
     /**
+     * The Atlas permissions the addon holds on the panel.
+     *
+     * @return the permission names
+     */
+    @Input
+    public abstract ListProperty<String> getPanelPermissions();
+
+    /**
      * The jar for each platform.
      *
      * @return the jars
@@ -211,7 +219,7 @@ public abstract class PackageTask extends DefaultTask {
         java.util.Optional<Manifest.Game> game = java.util.Optional.of(jars).filter(present -> !present.isEmpty())
                 .map(present -> new Manifest.Game(this.getMain().get(), new ArrayList<>(present.keySet()), this.getLibraries().get()));
         java.util.Optional<Manifest.Panel> runs = java.util.Optional.of(panel).filter(Boolean::booleanValue)
-                .map(present -> new Manifest.Panel(java.util.Optional.ofNullable(this.getMemory().getOrNull()), this.getHosts().get()));
+                .map(present -> new Manifest.Panel(java.util.Optional.ofNullable(this.getMemory().getOrNull()), this.getHosts().get(), this.getPanelPermissions().get()));
         List<Manifest.Permission> permissions = this.getPermissions().get().stream()
                 .map(permission -> new Manifest.Permission(permission.getKey().get(), permission.getEnglish().get(), permission.getDutch().get())).toList();
         List<Manifest.Page> pages = this.getPages().get().stream()

@@ -109,6 +109,7 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
         task.getSource().set(addon.getSource());
         task.getMemory().set(addon.getMemory());
         task.getHosts().set(addon.getHosts());
+        task.getPanelPermissions().set(addon.getPanelPermissions());
     }
 
     private static void connect(PublishTask task, AtlasExtension atlas) {

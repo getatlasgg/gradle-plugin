@@ -84,6 +84,7 @@ final class PackageTaskTest {
         addon.getCapabilities().addAll("network.read", "http.out");
         addon.getMemory().set(32);
         addon.getHosts().add("discord.com");
+        addon.getPanelPermissions().addAll("server.power", "template.edit");
         addon.permission("silence", permission -> {
             permission.getEnglish().set("Silence alerts");
             permission.getDutch().set("Meldingen stilzetten");
@@ -112,6 +113,7 @@ final class PackageTaskTest {
                     [panel]
                     memory = 32
                     hosts = ["discord.com"]
+                    permissions = ["server.power", "template.edit"]
 
                     [[permissions]]
                     key = "silence"

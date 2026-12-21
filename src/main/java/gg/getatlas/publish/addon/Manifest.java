@@ -107,10 +107,11 @@ record Manifest(String id, String name, String version, String atlas, List<Strin
     record Page(String name, String english, String dutch, String place, String icon, String permission) {
     }
 
-    record Panel(Optional<Integer> memory, List<String> hosts) {
+    record Panel(Optional<Integer> memory, List<String> hosts, List<String> permissions) {
 
         Panel {
             hosts = List.copyOf(hosts);
+            permissions = List.copyOf(permissions);
         }
 
         void append(StringBuilder toml) {
@@ -119,6 +120,10 @@ record Manifest(String id, String name, String version, String atlas, List<Strin
 
             if (!this.hosts.isEmpty()) {
                 toml.append("hosts = ").append(Manifest.array(this.hosts)).append('\n');
+            }
+
+            if (!this.permissions.isEmpty()) {
+                toml.append("permissions = ").append(Manifest.array(this.permissions)).append('\n');
             }
         }
     }

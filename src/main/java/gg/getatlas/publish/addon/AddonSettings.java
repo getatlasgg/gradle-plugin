@@ -100,6 +100,13 @@ public abstract class AddonSettings {
     public abstract ListProperty<String> getHosts();
 
     /**
+     * The Atlas permissions the addon holds for {@code atlas.panel.call}, such as {@code template.edit}.
+     *
+     * @return the permission names
+     */
+    public abstract ListProperty<String> getPanelPermissions();
+
+    /**
      * The jar for each platform.
      *
      * @return the jars
