@@ -39,8 +39,8 @@ public abstract class AddonPage {
     public abstract Property<String> getDutch();
 
     /**
-     * Where the page shows: {@code sidebar}, {@code group}, {@code server} or {@code player}; unset when only its
-     * slots place it.
+     * Where the page shows: {@code sidebar}, {@code rail}, {@code group}, {@code server} or {@code player}; unset
+     * when only its slots place it.
      *
      * @return the place
      */
