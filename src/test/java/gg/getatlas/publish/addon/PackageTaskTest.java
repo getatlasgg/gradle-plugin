@@ -168,6 +168,59 @@ final class PackageTaskTest {
     }
 
     @Test
+    void anAddonWithDataCarriesItsMigrationsAndJobs() throws IOException {
+        Project project = this.project();
+        Path lua = Files.createDirectories(this.folder.resolve("src/addon/lua"));
+        Path migrations = Files.createDirectories(this.folder.resolve("src/addon/migrations"));
+        AddonSettings addon = project.getExtensions().getByType(AtlasExtension.class).getAddon();
+
+        Files.writeString(lua.resolve("main.lua"), "atlas.log.info(\"hi\")");
+        Files.writeString(migrations.resolve("0001_sales.sql"), "create table sales (id bigint primary key)");
+        Files.writeString(migrations.resolve("notes.md"), "left out");
+        addon.getId().set("acme/regions");
+        addon.getName().set("Region tools");
+        addon.getAtlas().set("1.2.0");
+        addon.getCapabilities().addAll("database", "jobs.run");
+        addon.job("render", job -> {
+            job.getTitle().set("Render the map");
+            job.getImage().set("ghcr.io/acme/render@sha256:" + "a".repeat(64));
+            job.getMemory().set("1g");
+            job.getCpus().set(2.0);
+            job.getMinutes().set(20);
+        });
+        addon.job("tidy", job -> job.getImage().set("ghcr.io/acme/tidy@sha256:" + "b".repeat(64)));
+
+        PackageTask task = (PackageTask) project.getTasks().getByName("atlasAddon");
+
+        task.build();
+
+        try (ZipFile zip = new ZipFile(task.getPackage().get().getAsFile())) {
+            Assertions.assertEquals(List.of("addon.toml", "lua/main.lua", "migrations/0001_sales.sql"), zip.stream().map(ZipEntry::getName).toList());
+            Assertions.assertEquals("""
+                    id = "acme/regions"
+                    name = "Region tools"
+                    version = "1.4.0"
+                    atlas = "1.2.0"
+                    capabilities = ["database", "jobs.run"]
+
+                    [panel]
+
+                    [[jobs]]
+                    name = "render"
+                    title = "Render the map"
+                    image = "ghcr.io/acme/render@sha256:%s"
+                    memory = "1g"
+                    cpus = 2.0
+                    minutes = 20
+
+                    [[jobs]]
+                    name = "tidy"
+                    image = "ghcr.io/acme/tidy@sha256:%s"
+                    """.formatted("a".repeat(64), "b".repeat(64)), new String(zip.getInputStream(zip.getEntry("addon.toml")).readAllBytes(), StandardCharsets.UTF_8));
+        }
+    }
+
+    @Test
     void anAddonNeedsAJarOrLua() {
         Project project = this.project();
         AddonSettings addon = project.getExtensions().getByType(AtlasExtension.class).getAddon();

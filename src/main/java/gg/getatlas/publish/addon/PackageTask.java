@@ -179,6 +179,14 @@ public abstract class PackageTask extends DefaultTask {
     public abstract ListProperty<AddonPage> getPages();
 
     /**
+     * The container jobs the addon runs on nodes.
+     *
+     * @return the jobs
+     */
+    @Nested
+    public abstract ListProperty<AddonJob> getJobs();
+
+    /**
      * The package this task writes.
      *
      * @return the package file
@@ -226,10 +234,14 @@ public abstract class PackageTask extends DefaultTask {
                 .map(page -> new Manifest.Page(page.getName().get(), page.getEnglish().get(), page.getDutch().get(), page.getPlace().getOrElse(""), page.getIcon().getOrElse(""), page.getPermission().get(),
                         page.getUi().get().stream().map(ui -> new Manifest.Ui(ui.getSlot().get(), ui.getEnglish().getOrElse(""), ui.getDutch().getOrElse(""), ui.getIcon().getOrElse(""), ui.getAction().getOrElse(""))).toList()))
                 .toList();
+        List<Manifest.Job> jobs = this.getJobs().get().stream()
+                .map(job -> new Manifest.Job(job.getName().get(), job.getTitle().getOrElse(""), job.getImage().get(), job.getMemory().getOrElse(""),
+                        java.util.Optional.ofNullable(job.getCpus().getOrNull()), java.util.Optional.ofNullable(job.getMinutes().getOrNull())))
+                .toList();
         String version = this.getDevelopment().getOrElse(false) ? PackageTask.development(this.getAddonVersion().get()) : this.getAddonVersion().get();
 
         Manifest manifest = new Manifest(this.getAddonId().get(), this.getAddonName().get(), version, this.getAtlas().get(), this.getCapabilities().get(), game, runs,
-                this.getDepends().get(), permissions, pages);
+                this.getDepends().get(), permissions, pages, jobs);
 
         this.write(this.getPackage().get().getAsFile().toPath(), manifest.toml() + (settings.isBlank() ? "" : "\n" + settings), jars, panelFiles);
         this.getLogger().lifecycle("{} {}  {}", manifest.id(), manifest.version(), this.getPackage().get().getAsFile());

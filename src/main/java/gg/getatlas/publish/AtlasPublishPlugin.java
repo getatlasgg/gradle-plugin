@@ -106,6 +106,7 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
         task.getJars().addAll(addon.getJars());
         task.getPermissions().addAll(addon.getPermissions());
         task.getPages().addAll(addon.getPages());
+        task.getJobs().addAll(addon.getJobs());
         task.getSource().set(addon.getSource());
         task.getMemory().set(addon.getMemory());
         task.getHosts().set(addon.getHosts());

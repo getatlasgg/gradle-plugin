@@ -5,13 +5,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-record Manifest(String id, String name, String version, String atlas, List<String> capabilities, Optional<Game> game, Optional<Panel> panel, Map<String, String> depends, List<Permission> permissions, List<Page> pages) {
+record Manifest(String id, String name, String version, String atlas, List<String> capabilities, Optional<Game> game, Optional<Panel> panel, Map<String, String> depends, List<Permission> permissions, List<Page> pages, List<Job> jobs) {
 
     Manifest {
         capabilities = List.copyOf(capabilities);
         depends = Map.copyOf(depends);
         permissions = List.copyOf(permissions);
         pages = List.copyOf(pages);
+        jobs = List.copyOf(jobs);
     }
 
     String toml() {
@@ -59,6 +60,10 @@ record Manifest(String id, String name, String version, String atlas, List<Strin
                 Manifest.optional(toml, "icon", ui.icon());
                 Manifest.optional(toml, "action", ui.action());
             }
+        }
+
+        for (Job job : this.jobs) {
+            job.append(toml);
         }
 
         return toml.toString();
@@ -123,6 +128,19 @@ record Manifest(String id, String name, String version, String atlas, List<Strin
     }
 
     record Permission(String key, String english, String dutch) {
+    }
+
+    record Job(String name, String title, String image, String memory, Optional<Double> cpus, Optional<Integer> minutes) {
+
+        void append(StringBuilder toml) {
+            toml.append("\n[[jobs]]\n");
+            toml.append("name = ").append(Manifest.quoted(this.name)).append('\n');
+            Manifest.optional(toml, "title", this.title);
+            toml.append("image = ").append(Manifest.quoted(this.image)).append('\n');
+            Manifest.optional(toml, "memory", this.memory);
+            this.cpus.ifPresent(cpus -> toml.append("cpus = ").append(cpus).append('\n'));
+            this.minutes.ifPresent(minutes -> toml.append("minutes = ").append(minutes).append('\n'));
+        }
     }
 
     record Page(String name, String english, String dutch, String place, String icon, String permission, List<Ui> uses) {

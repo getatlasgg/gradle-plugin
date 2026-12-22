@@ -19,6 +19,7 @@ public abstract class AddonSettings {
     private final DomainObjectSet<AddonJar> jars;
     private final DomainObjectSet<AddonPermission> permissions;
     private final DomainObjectSet<AddonPage> pages;
+    private final DomainObjectSet<AddonJob> jobs;
 
     @Inject
     public AddonSettings(ObjectFactory objects) {
@@ -26,6 +27,7 @@ public abstract class AddonSettings {
         this.jars = objects.domainObjectSet(AddonJar.class);
         this.permissions = objects.domainObjectSet(AddonPermission.class);
         this.pages = objects.domainObjectSet(AddonPage.class);
+        this.jobs = objects.domainObjectSet(AddonJob.class);
     }
 
     /**
@@ -134,6 +136,15 @@ public abstract class AddonSettings {
     }
 
     /**
+     * The container jobs the addon runs on nodes.
+     *
+     * @return the jobs
+     */
+    public DomainObjectSet<AddonJob> getJobs() {
+        return this.jobs;
+    }
+
+    /**
      * Adds a permission that the addon's pages and actions can require.
      *
      * @param key the key, such as {@code refund}
@@ -159,6 +170,20 @@ public abstract class AddonSettings {
         page.getName().set(name);
         configure.execute(page);
         this.pages.add(page);
+    }
+
+    /**
+     * Adds a container job that {@code lua/main.lua} starts with {@code atlas.jobs.run}.
+     *
+     * @param name the job's name, such as {@code render}
+     * @param configure sets its image, title, memory, cpus and minutes
+     */
+    public void job(String name, Action<? super AddonJob> configure) {
+        AddonJob job = this.objects.newInstance(AddonJob.class);
+
+        job.getName().set(name);
+        configure.execute(job);
+        this.jobs.add(job);
     }
 
     /**

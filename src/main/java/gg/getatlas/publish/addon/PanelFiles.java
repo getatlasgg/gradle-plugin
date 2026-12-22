@@ -21,6 +21,7 @@ public final class PanelFiles {
     private static final String LUA = "lua";
     private static final String MESSAGES = "messages";
     private static final String WEB = "web";
+    private static final String MIGRATIONS = "migrations";
     private static final String SETTINGS = "settings";
     private static final String SETTINGS_TABLES = "settings.toml";
 
@@ -28,8 +29,9 @@ public final class PanelFiles {
     }
 
     /**
-     * Lists the {@code .lua} files under {@code lua/}, the {@code .toml} files in {@code messages/} and every file
-     * under {@code web/}, which an addon's frames load.
+     * Lists the {@code .lua} files under {@code lua/}, the {@code .toml} files in {@code messages/}, the {@code .sql}
+     * files in {@code migrations/} that build the addon's database and every file under {@code web/}, which an addon's
+     * frames load.
      *
      * @param source the source folder, which may not exist
      * @return each file by its path in the package, sorted
@@ -39,6 +41,7 @@ public final class PanelFiles {
 
         PanelFiles.collect(files, source, PanelFiles.LUA, ".lua");
         PanelFiles.collect(files, source, PanelFiles.MESSAGES, ".toml");
+        PanelFiles.collect(files, source, PanelFiles.MIGRATIONS, ".sql");
         PanelFiles.collect(files, source, PanelFiles.WEB, "");
 
         return files;
