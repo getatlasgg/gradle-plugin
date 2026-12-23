@@ -107,10 +107,14 @@ public final class AtlasPublishPlugin implements Plugin<Project> {
         task.getPermissions().addAll(addon.getPermissions());
         task.getPages().addAll(addon.getPages());
         task.getJobs().addAll(addon.getJobs());
+        task.getReach().set(addon.getReach());
         task.getSource().set(addon.getSource());
         task.getMemory().set(addon.getMemory());
         task.getHosts().set(addon.getHosts());
         task.getPanelPermissions().set(addon.getPanelPermissions());
+        task.getDatabaseExtensions().set(addon.getDatabaseExtensions());
+        task.getUploadPermission().set(addon.getUploadPermission());
+        task.getUploadLargest().set(addon.getUploadLargest());
     }
 
     private static void connect(PublishTask task, AtlasExtension atlas) {

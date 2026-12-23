@@ -1,9 +1,5 @@
 package gg.getatlas.publish.addon;
 
-import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -14,8 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
@@ -40,7 +34,6 @@ import org.gradle.work.DisableCachingByDefault;
 @DisableCachingByDefault(because = "copying the jars into a zip is faster than fetching it from a cache")
 public abstract class PackageTask extends DefaultTask {
 
-    private static final long FIXED_TIME = 315_532_800_000L;
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmss").withZone(ZoneOffset.UTC);
     private static final Pattern RELEASE = Pattern.compile("(\\d+\\.\\d+\\.)(\\d+)");
 
@@ -155,6 +148,32 @@ public abstract class PackageTask extends DefaultTask {
     public abstract ListProperty<String> getPanelPermissions();
 
     /**
+     * The trusted Postgres extensions the addon's own database gets.
+     *
+     * @return the extension names
+     */
+    @Input
+    public abstract ListProperty<String> getDatabaseExtensions();
+
+    /**
+     * The permission that may upload into the addon's files.
+     *
+     * @return the permission
+     */
+    @Input
+    @Optional
+    public abstract Property<String> getUploadPermission();
+
+    /**
+     * The largest upload in MB.
+     *
+     * @return the size in MB
+     */
+    @Input
+    @Optional
+    public abstract Property<Integer> getUploadLargest();
+
+    /**
      * The jar for each platform.
      *
      * @return the jars
@@ -185,6 +204,14 @@ public abstract class PackageTask extends DefaultTask {
      */
     @Nested
     public abstract ListProperty<AddonJob> getJobs();
+
+    /**
+     * What the addon offers, the addons it talks to, and the databases and ports it asks for.
+     *
+     * @return the reach
+     */
+    @Nested
+    public abstract Property<AddonReach> getReach();
 
     /**
      * The package this task writes.
@@ -226,41 +253,29 @@ public abstract class PackageTask extends DefaultTask {
 
         java.util.Optional<Manifest.Game> game = java.util.Optional.of(jars).filter(present -> !present.isEmpty())
                 .map(present -> new Manifest.Game(this.getMain().get(), new ArrayList<>(present.keySet()), this.getLibraries().get()));
+        if (this.getUploadPermission().isPresent() != this.getUploadLargest().isPresent() || (this.getUploadPermission().isPresent() && !panel)) {
+            throw new GradleException("atlas.addon takes uploads with both uploadPermission and uploadLargest, and with lua/main.lua");
+        }
+
+        java.util.Optional<Manifest.Uploads> uploads = java.util.Optional.ofNullable(this.getUploadPermission().getOrNull())
+                .map(permission -> new Manifest.Uploads(permission, this.getUploadLargest().get()));
         java.util.Optional<Manifest.Panel> runs = java.util.Optional.of(panel).filter(Boolean::booleanValue)
-                .map(present -> new Manifest.Panel(java.util.Optional.ofNullable(this.getMemory().getOrNull()), this.getHosts().get(), this.getPanelPermissions().get()));
+                .map(present -> new Manifest.Panel(java.util.Optional.ofNullable(this.getMemory().getOrNull()), this.getHosts().get(), this.getPanelPermissions().get(),
+                        this.getDatabaseExtensions().get(), uploads));
         List<Manifest.Permission> permissions = this.getPermissions().get().stream()
                 .map(permission -> new Manifest.Permission(permission.getKey().get(), permission.getEnglish().get(), permission.getDutch().get())).toList();
         List<Manifest.Page> pages = this.getPages().get().stream()
                 .map(page -> new Manifest.Page(page.getName().get(), page.getEnglish().get(), page.getDutch().get(), page.getPlace().getOrElse(""), page.getIcon().getOrElse(""), page.getPermission().get(),
                         page.getUi().get().stream().map(ui -> new Manifest.Ui(ui.getSlot().get(), ui.getEnglish().getOrElse(""), ui.getDutch().getOrElse(""), ui.getIcon().getOrElse(""), ui.getAction().getOrElse(""))).toList()))
                 .toList();
-        List<Manifest.Job> jobs = this.getJobs().get().stream()
-                .map(job -> new Manifest.Job(job.getName().get(), job.getTitle().getOrElse(""), job.getImage().get(), job.getMemory().getOrElse(""),
-                        java.util.Optional.ofNullable(job.getCpus().getOrNull()), java.util.Optional.ofNullable(job.getMinutes().getOrNull())))
-                .toList();
+        List<Manifest.Job> jobs = this.getJobs().get().stream().map(AddonJob::manifest).toList();
         String version = this.getDevelopment().getOrElse(false) ? PackageTask.development(this.getAddonVersion().get()) : this.getAddonVersion().get();
 
         Manifest manifest = new Manifest(this.getAddonId().get(), this.getAddonName().get(), version, this.getAtlas().get(), this.getCapabilities().get(), game, runs,
-                this.getDepends().get(), permissions, pages, jobs);
+                this.getDepends().get(), permissions, pages, jobs, this.getReach().get().manifest());
 
-        this.write(this.getPackage().get().getAsFile().toPath(), manifest.toml() + (settings.isBlank() ? "" : "\n" + settings), jars, panelFiles);
+        PackageZip.write(this.getPackage().get().getAsFile().toPath(), manifest.toml() + (settings.isBlank() ? "" : "\n" + settings), jars, panelFiles);
         this.getLogger().lifecycle("{} {}  {}", manifest.id(), manifest.version(), this.getPackage().get().getAsFile());
-    }
-
-    private void write(Path target, String manifest, Map<String, Path> jars, Map<String, Path> panelFiles) {
-        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(Files.createDirectories(target.getParent()).resolve(target.getFileName())))) {
-            PackageTask.entry(zip, "addon.toml", out -> out.write(manifest.getBytes(StandardCharsets.UTF_8)));
-
-            for (Map.Entry<String, Path> jar : jars.entrySet()) {
-                PackageTask.entry(zip, "game/" + jar.getKey() + ".jar", out -> Files.copy(jar.getValue(), out));
-            }
-
-            for (Map.Entry<String, Path> file : panelFiles.entrySet()) {
-                PackageTask.entry(zip, file.getKey(), out -> Files.copy(file.getValue(), out));
-            }
-        } catch (IOException exception) {
-            throw new GradleException("writing " + target, exception);
-        }
     }
 
     private static String development(String version) {
@@ -272,19 +287,5 @@ public abstract class PackageTask extends DefaultTask {
         }
 
         return version + "." + stamp;
-    }
-
-    private static void entry(ZipOutputStream zip, String name, Content content) throws IOException {
-        ZipEntry entry = new ZipEntry(name);
-
-        entry.setTime(PackageTask.FIXED_TIME);
-        zip.putNextEntry(entry);
-        content.writeTo(zip);
-        zip.closeEntry();
-    }
-
-    private interface Content {
-
-        void writeTo(OutputStream out) throws IOException;
     }
 }

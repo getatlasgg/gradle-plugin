@@ -20,6 +20,7 @@ public abstract class AddonSettings {
     private final DomainObjectSet<AddonPermission> permissions;
     private final DomainObjectSet<AddonPage> pages;
     private final DomainObjectSet<AddonJob> jobs;
+    private final AddonReach reach;
 
     @Inject
     public AddonSettings(ObjectFactory objects) {
@@ -28,6 +29,7 @@ public abstract class AddonSettings {
         this.permissions = objects.domainObjectSet(AddonPermission.class);
         this.pages = objects.domainObjectSet(AddonPage.class);
         this.jobs = objects.domainObjectSet(AddonJob.class);
+        this.reach = objects.newInstance(AddonReach.class);
     }
 
     /**
@@ -109,6 +111,28 @@ public abstract class AddonSettings {
     public abstract ListProperty<String> getPanelPermissions();
 
     /**
+     * The trusted Postgres extensions the addon's own database gets, such as {@code pg_trgm}; needs {@code database}.
+     *
+     * @return the extension names
+     */
+    public abstract ListProperty<String> getDatabaseExtensions();
+
+    /**
+     * The permission a person needs to upload files into the addon's own files, such as {@code addon_manage} or one of
+     * the addon's own permission keys; uploads stay closed when unset.
+     *
+     * @return the permission
+     */
+    public abstract Property<String> getUploadPermission();
+
+    /**
+     * The largest file a person may upload in MB, at most 512.
+     *
+     * @return the size in MB
+     */
+    public abstract Property<Integer> getUploadLargest();
+
+    /**
      * The jar for each platform.
      *
      * @return the jars
@@ -142,6 +166,24 @@ public abstract class AddonSettings {
      */
     public DomainObjectSet<AddonJob> getJobs() {
         return this.jobs;
+    }
+
+    /**
+     * What the addon offers other addons, the addons it talks to, and the network databases and ports it asks for.
+     *
+     * @return the reach
+     */
+    public AddonReach getReach() {
+        return this.reach;
+    }
+
+    /**
+     * Configures what the addon offers, the addons it talks to, and the network databases and ports it asks for.
+     *
+     * @param action the configuration
+     */
+    public void reach(Action<? super AddonReach> action) {
+        action.execute(this.reach);
     }
 
     /**
@@ -190,7 +232,7 @@ public abstract class AddonSettings {
      * Runs a jar on one or more platforms.
      *
      * @param jar anything {@code files()} accepts that holds one file, such as a jar task
-     * @param platforms {@code paper}, {@code velocity}, {@code bungeecord} or {@code minestom}
+     * @param platforms {@code paper}, {@code velocity}, {@code bungeecord}, {@code minestom} or {@code geyser}
      */
     public void jar(Object jar, String... platforms) {
         for (String platform : platforms) {

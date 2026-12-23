@@ -86,6 +86,8 @@ final class PackageTaskTest {
         addon.getMemory().set(32);
         addon.getHosts().add("discord.com");
         addon.getPanelPermissions().addAll("server.power", "template.edit");
+        addon.getUploadPermission().set("silence");
+        addon.getUploadLargest().set(500);
         addon.permission("silence", permission -> {
             permission.getEnglish().set("Silence alerts");
             permission.getDutch().set("Meldingen stilzetten");
@@ -131,6 +133,10 @@ final class PackageTaskTest {
                     memory = 32
                     hosts = ["discord.com"]
                     permissions = ["server.power", "template.edit"]
+
+                    [uploads]
+                    permission = "silence"
+                    largest = 500
 
                     [[permissions]]
                     key = "silence"
@@ -181,6 +187,7 @@ final class PackageTaskTest {
         addon.getName().set("Region tools");
         addon.getAtlas().set("1.2.0");
         addon.getCapabilities().addAll("database", "jobs.run");
+        addon.getDatabaseExtensions().add("pg_trgm");
         addon.job("render", job -> {
             job.getTitle().set("Render the map");
             job.getImage().set("ghcr.io/acme/render@sha256:" + "a".repeat(64));
@@ -204,6 +211,7 @@ final class PackageTaskTest {
                     capabilities = ["database", "jobs.run"]
 
                     [panel]
+                    database_extensions = ["pg_trgm"]
 
                     [[jobs]]
                     name = "render"
@@ -217,6 +225,73 @@ final class PackageTaskTest {
                     name = "tidy"
                     image = "ghcr.io/acme/tidy@sha256:%s"
                     """.formatted("a".repeat(64), "b".repeat(64)), new String(zip.getInputStream(zip.getEntry("addon.toml")).readAllBytes(), StandardCharsets.UTF_8));
+        }
+    }
+
+    @Test
+    void anAddonCarriesWhatItOffersWhoItTalksToAndTheDatabasesAndPortsItAsksFor() throws IOException {
+        Project project = this.project();
+        Path jar = Files.writeString(this.folder.resolve("bans.jar"), "classes");
+        AddonSettings addon = project.getExtensions().getByType(AtlasExtension.class).getAddon();
+
+        addon.getId().set("acme/bans");
+        addon.getName().set("Bans");
+        addon.getAtlas().set("0.2.13");
+        addon.getMain().set("com.acme.bans.BansAddon");
+        addon.jar(jar.toFile(), "velocity", "geyser");
+        addon.reach(reach -> {
+            reach.offer("ban", offer -> {
+                offer.getEnglish().set("Ban a player");
+                offer.getDutch().set("Een speler verbannen");
+                offer.getIcon().set("gavel");
+            });
+            reach.talksTo("acme/reports", talk -> {
+                talk.getName().set("Reports");
+                talk.getEnglish().set("Opens an incident for each ban");
+                talk.getDutch().set("Opent een melding per ban");
+                talk.getCalls().add("open");
+            });
+            reach.database("bans", "postgres");
+            reach.port("query", "udp", "velocity");
+        });
+
+        PackageTask task = (PackageTask) project.getTasks().getByName("atlasAddon");
+
+        task.build();
+
+        try (ZipFile zip = new ZipFile(task.getPackage().get().getAsFile())) {
+            Assertions.assertEquals("""
+                    id = "acme/bans"
+                    name = "Bans"
+                    version = "1.4.0"
+                    atlas = "0.2.13"
+                    capabilities = []
+
+                    [game]
+                    main = "com.acme.bans.BansAddon"
+                    platforms = ["velocity", "geyser"]
+
+                    [[offers]]
+                    name = "ban"
+                    title = { english = "Ban a player", dutch = "Een speler verbannen" }
+                    icon = "gavel"
+
+                    [[talks]]
+                    addon = "acme/reports"
+                    name = "Reports"
+                    title = { english = "Opens an incident for each ban", dutch = "Opent een melding per ban" }
+                    calls = ["open"]
+                    events = []
+
+                    [[databases]]
+                    name = "bans"
+                    engine = "postgres"
+
+                    [[ports]]
+                    name = "query"
+                    protocol = "udp"
+                    platform = "velocity"
+                    """, new String(zip.getInputStream(zip.getEntry("addon.toml")).readAllBytes(), StandardCharsets.UTF_8));
         }
     }
 

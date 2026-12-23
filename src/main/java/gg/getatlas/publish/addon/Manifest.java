@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-record Manifest(String id, String name, String version, String atlas, List<String> capabilities, Optional<Game> game, Optional<Panel> panel, Map<String, String> depends, List<Permission> permissions, List<Page> pages, List<Job> jobs) {
+record Manifest(String id, String name, String version, String atlas, List<String> capabilities, Optional<Game> game, Optional<Panel> panel, Map<String, String> depends, List<Permission> permissions, List<Page> pages, List<Job> jobs, Reach reach) {
 
     Manifest {
         capabilities = List.copyOf(capabilities);
@@ -65,6 +65,8 @@ record Manifest(String id, String name, String version, String atlas, List<Strin
         for (Job job : this.jobs) {
             job.append(toml);
         }
+
+        this.reach.append(toml);
 
         return toml.toString();
     }
@@ -153,11 +155,15 @@ record Manifest(String id, String name, String version, String atlas, List<Strin
     record Ui(String slot, String english, String dutch, String icon, String action) {
     }
 
-    record Panel(Optional<Integer> memory, List<String> hosts, List<String> permissions) {
+    record Uploads(String permission, int largest) {
+    }
+
+    record Panel(Optional<Integer> memory, List<String> hosts, List<String> permissions, List<String> extensions, Optional<Uploads> uploads) {
 
         Panel {
             hosts = List.copyOf(hosts);
             permissions = List.copyOf(permissions);
+            extensions = List.copyOf(extensions);
         }
 
         void append(StringBuilder toml) {
@@ -171,6 +177,74 @@ record Manifest(String id, String name, String version, String atlas, List<Strin
             if (!this.permissions.isEmpty()) {
                 toml.append("permissions = ").append(Manifest.array(this.permissions)).append('\n');
             }
+
+            if (!this.extensions.isEmpty()) {
+                toml.append("database_extensions = ").append(Manifest.array(this.extensions)).append('\n');
+            }
+
+            this.uploads.ifPresent(uploads -> {
+                toml.append("\n[uploads]\n");
+                toml.append("permission = ").append(Manifest.quoted(uploads.permission())).append('\n');
+                toml.append("largest = ").append(uploads.largest()).append('\n');
+            });
         }
+    }
+
+    record Reach(List<Offer> offers, List<Talk> talks, List<Database> databases, List<Port> ports) {
+
+        Reach {
+            offers = List.copyOf(offers);
+            talks = List.copyOf(talks);
+            databases = List.copyOf(databases);
+            ports = List.copyOf(ports);
+        }
+
+        void append(StringBuilder toml) {
+            for (Offer offer : this.offers) {
+                toml.append("\n[[offers]]\n");
+                toml.append("name = ").append(Manifest.quoted(offer.name())).append('\n');
+                toml.append("title = ").append(Manifest.label(offer.english(), offer.dutch())).append('\n');
+                Manifest.optional(toml, "icon", offer.icon());
+            }
+
+            for (Talk talk : this.talks) {
+                toml.append("\n[[talks]]\n");
+                toml.append("addon = ").append(Manifest.quoted(talk.addon())).append('\n');
+                toml.append("name = ").append(Manifest.quoted(talk.name())).append('\n');
+                toml.append("title = ").append(Manifest.label(talk.english(), talk.dutch())).append('\n');
+                toml.append("calls = ").append(Manifest.array(talk.calls())).append('\n');
+                toml.append("events = ").append(Manifest.array(talk.events())).append('\n');
+            }
+
+            for (Database database : this.databases) {
+                toml.append("\n[[databases]]\n");
+                toml.append("name = ").append(Manifest.quoted(database.name())).append('\n');
+                toml.append("engine = ").append(Manifest.quoted(database.engine())).append('\n');
+            }
+
+            for (Port port : this.ports) {
+                toml.append("\n[[ports]]\n");
+                toml.append("name = ").append(Manifest.quoted(port.name())).append('\n');
+                toml.append("protocol = ").append(Manifest.quoted(port.protocol())).append('\n');
+                toml.append("platform = ").append(Manifest.quoted(port.platform())).append('\n');
+            }
+        }
+    }
+
+    record Offer(String name, String english, String dutch, String icon) {
+    }
+
+    record Talk(String addon, String name, String english, String dutch, List<String> calls, List<String> events) {
+
+        Talk {
+            calls = List.copyOf(calls);
+            events = List.copyOf(events);
+        }
+    }
+
+    record Database(String name, String engine) {
+    }
+
+    record Port(String name, String protocol, String platform) {
     }
 }
